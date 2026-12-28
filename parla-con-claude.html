@@ -1,0 +1,88 @@
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Parla con Muse</title>
+<style>*{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#0d0d0d;color:#fdf6c9;padding:16px}h1{color:#74c365}.card{background:#1a1a1a;border:1px solid #d4af37;border-radius:16px;padding:16px;margin:12px 0}button{background:#74c365;border:0;border-radius:12px;padding:14px 18px;font-size:17px;font-weight:700;margin:4px 4px 4px 0}button:disabled{opacity:.5}textarea{width:100%;padding:14px;font-size:18px;border-radius:12px;background:#000;color:#fff;border:1px solid #555;min-height:64px}.ex button{background:#222;color:#fdf6c9;border:1px solid #74c365;font-weight:400;font-size:15px}#stato{font-size:18px;font-weight:700;padding:12px;border-radius:12px;background:#222;margin:10px 0;display:none}#stato.err{background:#5a1616;color:#ffd7d7}#stato.ok{background:#173d17}#log div{border-top:1px solid #333;padding:10px 0;word-break:break-word}.hint{color:#ccc;font-size:15px;line-height:1.45}</style></head>
+<body><h1>🎤 Parla con Muse</h1>
+<p>Ordine in coda vera: Muse lo legge circa ogni 15 minuti in orario locale (9–23) e risponde qui. Azioni delicate: conferma prima.</p>
+<div class="card">
+<textarea id="q" placeholder="Tocca 🎤 Parla e detta l'ordine, oppure scrivilo qui"></textarea>
+<div id="stato"></div>
+<p><button id="btnMic" onclick="mic()">🎤 Parla</button><button id="btnStop" onclick="stopMic()" style="display:none;background:#e8c95a">⏹ Ho finito</button><button onclick="send()">Invia ordine</button></p>
+<p class="hint">Se il microfono non parte: tocca nella casella qui sopra, si apre la tastiera, poi tocca il <b>microfono della tastiera</b> 🎤 e detta. Funziona sempre.</p>
+<div class="ex">
+<button onclick="ex(this)">Quante prenotazioni ho il 31 dicembre?</button>
+<button onclick="ex(this)">Quanto costa la Pinsa Catanese?</button>
+<button onclick="ex(this)">Metti la Pinsa Catanese a 9 euro</button>
+<button onclick="ex(this)">Segna Caterina libera domani</button>
+</div></div>
+<div class="card"><h2>Registro azioni</h2><div id="log"></div></div>
+<script>
+const URLC='https://aldqzoexuflliqkgabqb.supabase.co/rest/v1/gusto_muse_richieste';
+const KEY='sb_publishable_SawSVYE4c7_3Suq63Jvi2A_ESPYm5hC';
+const H={apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json',Prefer:'return=representation'};
+const q=document.getElementById('q'),logEl=document.getElementById('log'),stato=document.getElementById('stato');
+const btnMic=document.getElementById('btnMic'),btnStop=document.getElementById('btnStop');
+function add(t){const d=document.createElement('div');d.textContent=t;logEl.prepend(d)}
+function setStato(t,cls){stato.style.display='block';stato.className=cls||'';stato.textContent=t}
+function ex(b){q.value=b.textContent;send()}
+let rec=null,ascolto=false,timer=null,haParlato=false;
+const ERR={
+ 'not-allowed':'❌ Permesso microfono negato. Tocca il lucchetto nella barra di Chrome, Autorizzazioni, Microfono, Consenti. Oppure usa il microfono della tastiera.',
+ 'service-not-allowed':'❌ Microfono bloccato dal telefono. Impostazioni, App, Chrome, Autorizzazioni, Microfono. Oppure usa il microfono della tastiera.',
+ 'no-speech':'❌ Non ho sentito niente. Avvicina il telefono e riprova, parla subito dopo Ti ascolto.',
+ 'audio-capture':'❌ Nessun audio dal microfono. Chiudi altre app che lo usano e riprova.',
+ 'network':'❌ Serve internet per la dettatura. Controlla la connessione e riprova.',
+ 'aborted':'Ascolto interrotto. Tocca Parla per riprovare.',
+ 'language-not-supported':'❌ Lingua non supportata su questo telefono. Usa il microfono della tastiera.'
+};
+function fineAscolto(){ascolto=false;clearTimeout(timer);btnMic.disabled=false;btnMic.textContent='🎤 Parla';btnStop.style.display='none'}
+function stopMic(){if(rec){try{rec.stop()}catch(e){}}}
+async function mic(){
+ if(ascolto)return;
+ if(!window.isSecureContext){setStato('❌ Pagina non in HTTPS sicuro: microfono bloccato. Apri https://bascianosvt88.github.io/gusto-app/parla-con-claude.html in Chrome, oppure usa il microfono della tastiera.','err');q.focus();return}
+ const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!R){setStato('❌ Dettatura non supportata in questa app. Apri il link in Chrome, oppure tocca la casella e usa il microfono della tastiera.','err');q.focus();return}
+ try{
+   if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){
+     const s=await navigator.mediaDevices.getUserMedia({audio:true});
+     s.getTracks().forEach(t=>t.stop());
+   }
+ }catch(e){setStato(ERR['not-allowed'],'err');return}
+ rec=new R();rec.lang='it-IT';rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;
+ haParlato=false;ascolto=true;
+ btnMic.disabled=true;btnMic.textContent='🔴 Ascolto…';btnStop.style.display='inline-block';
+ setStato('🎤 Ti ascolto… parla ora','ok');
+ timer=setTimeout(()=>{if(ascolto&&!haParlato){stopMic();setStato(ERR['no-speech'],'err')}},9000);
+ rec.onresult=e=>{
+   let testo='',finale=false;
+   for(const r of e.results){testo+=r[0].transcript;if(r.isFinal)finale=true}
+   if(testo.trim()){haParlato=true;q.value=testo.trim();setStato('✍️ Ho sentito: '+testo.trim(),'ok')}
+   if(finale){clearTimeout(timer);setStato('✅ Capito: '+q.value+' — invio…','ok');setTimeout(send,600)}
+ };
+ rec.onerror=e=>{setStato(ERR[e.error]||('❌ Errore microfono: '+e.error+'. Riprova o usa il microfono della tastiera.'),'err')};
+ rec.onend=()=>{const era=ascolto;fineAscolto();if(era&&!haParlato&&stato.className!=='err')setStato(ERR['no-speech'],'err')};
+ try{rec.start()}catch(e){fineAscolto();setStato('❌ Microfono non partito: '+e.message+'. Riprova.','err')}
+}
+async function send(){
+ const v=q.value.trim();if(!v){setStato('Scrivi o detta prima un ordine.','err');return}
+ if(/metti|segna|cambia|prezzo|paga|elimina|cancella/.test(v.toLowerCase())&&!confirm('Azione delicata: confermi questo ordine?\n'+v)){add('Annullato, nessuna modifica.');return}
+ add('Invio: '+v);
+ try{
+   const r=await fetch(URLC,{method:'POST',headers:H,body:JSON.stringify({testo:v,stato:'in_attesa'})});
+   if(!r.ok)throw new Error(await r.text());
+   const row=(await r.json())[0];q.value='';
+   setStato('✅ Ordine in coda. Muse lo legge al prossimo controllo (circa 15 minuti, 9–23).','ok');
+   add('In coda: '+v);poll(row.id);
+ }catch(e){setStato('❌ Errore invio: '+e.message,'err')}
+}
+async function poll(id){
+ for(let i=0;i<120;i++){await new Promise(r=>setTimeout(r,15000));
+  try{const r=await fetch(URLC+'?id=eq.'+id+'&select=stato,risposta',{headers:H});const row=(await r.json())[0];
+   if(row&&['completata','errore','serve_conferma'].includes(row.stato)){add('Muse: '+(row.risposta||row.stato));setStato('💬 Muse: '+(row.risposta||row.stato),'ok');return}
+  }catch(e){}}
+ add('Ancora in attesa: risposta visibile riaprendo il pannello.');
+}
+async function recenti(){
+ try{const r=await fetch(URLC+'?select=testo,stato,risposta&order=created_at.desc&limit=8',{headers:H});
+ (await r.json()).forEach(x=>add(x.testo+' — '+x.stato+(x.risposta?': '+x.risposta:'')))}catch(e){}
+}
+recenti();
+</script></body></html>
