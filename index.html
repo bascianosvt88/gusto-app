@@ -1971,12 +1971,12 @@ document.addEventListener('DOMContentLoaded',function(){try{const saved=localSto
         showForcedUpdate(v.apk||'https://astounding-sawine-a47ad2.netlify.app/Gusto.apk');
       }
     }).catch(function(){});
-  }else if(/Android/i.test(navigator.userAgent||'')&&!standalone){
-    /* Vecchia APK 1.0 senza marker GustoApp/ (o arrivo da QR Android):
-       stessa schermata bloccante, cosi' anche loro ricevono la nuova app. */
-    updateMode=true;
-    showForcedUpdate('https://astounding-sawine-a47ad2.netlify.app/Gusto.apk');
   }
+  /* Browser Android/iOS/desktop: il link diretto apre SUBITO la home web
+     (striscia lavori + pulsante notifiche visibili). Scaricare l'app resta
+     una scelta col pulsante "Scarica l'app Gusto", mai una schermata
+     bloccante obbligata. La forzatura resta solo dentro la vecchia APK
+     (marker GustoApp/) se la versione installata e' superata. */
   window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferred=e;});
   window.addEventListener('appinstalled',function(){btn.style.display='none';});
   btn.addEventListener('click',function(){
