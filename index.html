@@ -1963,14 +1963,14 @@ document.addEventListener('DOMContentLoaded',function(){try{const saved=localSto
     fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(v){
       if(v&&v.appVersion&&cmpVer(appMatch[1],v.appVersion)<0){
         updateMode=true;
-        showForcedUpdate(v.apk||'Gusto.apk');
+        showForcedUpdate(v.apk||'https://astounding-sawine-a47ad2.netlify.app/Gusto.apk');
       }
     }).catch(function(){});
   }else if(/Android/i.test(navigator.userAgent||'')&&!standalone){
     /* Vecchia APK 1.0 senza marker GustoApp/ (o arrivo da QR Android):
        stessa schermata bloccante, cosi' anche loro ricevono la nuova app. */
     updateMode=true;
-    showForcedUpdate('Gusto.apk');
+    showForcedUpdate('https://astounding-sawine-a47ad2.netlify.app/Gusto.apk');
   }
   window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferred=e;});
   window.addEventListener('appinstalled',function(){btn.style.display='none';});
@@ -1990,7 +1990,7 @@ document.addEventListener('DOMContentLoaded',function(){try{const saved=localSto
       document.getElementById('gustoInstallHelp').style.display='flex';
       return;
     }
-    document.getElementById('gustoInstallText').innerHTML='<b>Android:</b> <a href="Gusto.apk" download="Gusto.apk">scarica l\'app Gusto (APK)</a> e installala.<br><br><b>iPhone:</b> apri questa pagina in Safari, tocca <b>Condividi</b> ⬆️, poi <b>Aggiungi alla schermata Home</b> e <b>Aggiungi</b>.';
+    document.getElementById('gustoInstallText').innerHTML='<b>Android:</b> <a href="https://astounding-sawine-a47ad2.netlify.app/Gusto.apk" download="Gusto.apk">scarica l\'app Gusto (APK)</a> e installala.<br><br><b>iPhone:</b> apri questa pagina in Safari, tocca <b>Condividi</b> ⬆️, poi <b>Aggiungi alla schermata Home</b> e <b>Aggiungi</b>.';
     document.getElementById('gustoInstallHelp').style.display='flex';
   });
   var currentUser=null,currentIds=[],currentWatermark=null,showingNotifica=false;
