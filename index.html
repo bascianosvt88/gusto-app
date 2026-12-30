@@ -289,6 +289,23 @@ table{display:block;max-width:100%;overflow-x:auto}
   <div class="fidelity-card-bottom"><div><div class="fidelity-small-label">IL TUO SALDO</div><div class="fidelity-points">— <span>punti</span></div></div><div class="fidelity-chip" aria-hidden="true">✦</div></div>
   <div class="fidelity-card-foot">IL PIACERE IN TAVOLA · GUSTO</div>
 </div>
+
+<div id="fidelityActions" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;max-width:100%;box-sizing:border-box">
+  <button type="button" class="primary" style="min-width:0;padding:14px 6px;font-weight:900" onclick="gustoFidelityShowMyQr()">Il tuo QR</button>
+  <button type="button" class="primary" style="min-width:0;padding:14px 6px;font-weight:900;background:#17452f" onclick="gustoFidelityScanReceipt()">Scansiona scontrino</button>
+  <button type="button" style="min-width:0;padding:14px 6px;font-weight:900" onclick="gustoFidelityShowVoucher()">Riscatta buono</button>
+  <button type="button" style="min-width:0;padding:14px 6px;font-weight:900" onclick="gustoFidelityInfo()">Info sui punti</button>
+</div>
+<div id="fidelityScanPanel" class="panel hidden" style="margin-top:14px;border:2px solid #17452f">
+  <h2 style="margin-top:0">Carica i punti dello scontrino</h2>
+  <p class="muted">Inquadra il QR <strong>CARICA PUNTI</strong> sul preconto. Vale una sola volta: 1 punto ogni 10,00 €.</p>
+  <video id="fidelityScanVideo" playsinline muted style="display:none;width:100%;max-width:100%;border-radius:12px;background:#000"></video>
+  <div id="fidelityScanMsg" aria-live="polite" style="margin:10px 0;font-weight:800"></div>
+  <label style="font-weight:800">Oppure scrivi il codice punti<input id="fidelityScanCode" type="text" autocomplete="off" autocapitalize="characters" placeholder="Codice sullo scontrino" style="display:block;width:100%;box-sizing:border-box;padding:12px;margin:6px 0;border:2px solid #17452f;border-radius:10px;font-size:16px"></label>
+  <button type="button" class="primary" style="width:100%;padding:13px;font-weight:900" onclick="gustoFidelityRedeemReceiptCode(document.getElementById('fidelityScanCode').value)">Carica punti</button>
+  <button type="button" style="width:100%;padding:12px;margin-top:8px;font-weight:900" onclick="gustoFidelityCloseScan()">Chiudi</button>
+  <input id="fidelityScanPhoto" type="file" accept="image/*" capture="environment" class="hidden" onchange="gustoFidelityScanPhoto(event)">
+</div>
 <div id="fidelityCustomerQrPanel" class="panel hidden" style="margin-top:14px;border:2px solid #236342;background:#f3faf4">
   <h2 style="margin-top:0">Il mio QR personale</h2>
   <p class="muted">Mostralo al cameriere a fine servizio: dopo la scansione, i punti vengono accreditati subito. Il cameriere libererà il tavolo separatamente.</p>
@@ -2621,5 +2638,152 @@ header .head{padding-right:80px!important;box-sizing:border-box}
     }
   }
   if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',init);}else{init();}
+})();
+</script>
+
+<script id="gusto-qr-punti-scontrino-2026-12-30">
+(function(){
+  var stream=null, raf=null, busy=false;
+  function $(id){return document.getElementById(id);}
+  function msg(text,isErr){var el=$('fidelityScanMsg');if(el){el.textContent=text||'';el.style.color=isErr?'#b00020':'#17452f';}}
+  function openFidelity(){
+    try{
+      var landing=$('fidelityLanding');
+      if(landing&&landing.classList.contains('hidden')&&typeof showFidelity==='function')showFidelity();
+      else if(landing&&landing.classList.contains('hidden')){
+        document.querySelectorAll('main .panel, section .panel').forEach(function(x){});
+        landing.classList.remove('hidden');
+      }
+    }catch(e){}
+    var landing2=$('fidelityLanding'); if(landing2)landing2.scrollIntoView({behavior:'smooth',block:'start'});
+  }
+  window.gustoFidelityShowMyQr=function(){
+    openFidelity();
+    var panel=$('fidelityCustomerQrPanel');
+    if(panel){panel.classList.remove('hidden');panel.scrollIntoView({behavior:'smooth',block:'center'});}
+    if(typeof loadFidelityBalance==='function')loadFidelityBalance();
+  };
+  window.gustoFidelityShowVoucher=function(){
+    openFidelity();
+    var area=$('fidelityRedeemArea');
+    if(area)area.scrollIntoView({behavior:'smooth',block:'center'});
+    if(typeof loadFidelityBalance==='function')loadFidelityBalance();
+  };
+  function regolamentoPanel(){
+    var heads=document.querySelectorAll('#fidelityLanding h2');
+    for(var i=0;i<heads.length;i++){if(/Regolamento punti/i.test(heads[i].textContent||''))return heads[i].closest('.panel');}
+    return null;
+  }
+  window.gustoFidelityInfo=function(){
+    var panel=regolamentoPanel();
+    var old=$('fidelityInfoOverlay'); if(old)old.remove();
+    var overlay=document.createElement('div');overlay.id='fidelityInfoOverlay';
+    overlay.style.cssText='position:fixed;inset:0;z-index:100010;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:14px;box-sizing:border-box';
+    var box=document.createElement('div');
+    box.style.cssText='background:#fff;color:#17251b;border-radius:16px;padding:18px;width:min(560px,100%);max-height:88vh;overflow:auto;box-sizing:border-box';
+    box.innerHTML=panel?panel.innerHTML:'<h2>Info sui punti</h2><p>Guadagni 1 punto ogni 10,00 €. Con 10 punti hai un buono da 10,00 € su spesa superiore a 20,00 €.</p>';
+    var close=document.createElement('button');close.type='button';close.textContent='Chiudi';
+    close.style.cssText='width:100%;padding:13px;margin-top:14px;border:0;border-radius:10px;background:#17452f;color:#fff;font-weight:900';
+    close.onclick=function(){overlay.remove();};
+    box.appendChild(close);overlay.appendChild(box);
+    overlay.addEventListener('click',function(e){if(e.target===overlay)overlay.remove();});
+    document.body.appendChild(overlay);
+  };
+  function extractCode(raw){
+    var s=String(raw||'').trim(); if(!s)return '';
+    try{var u=new URL(s);var q=u.searchParams.get('punti');if(q)return q.trim().toUpperCase();}catch(e){}
+    var m=s.match(/[?&]punti=([A-Za-z0-9-]+)/); if(m)return decodeURIComponent(m[1]).toUpperCase();
+    return s.toUpperCase();
+  }
+  window.gustoFidelityRedeemReceiptCode=async function(raw){
+    var code=extractCode(raw);
+    openFidelity();
+    var panel=$('fidelityScanPanel'); if(panel)panel.classList.remove('hidden');
+    if(!code){msg('Scrivi o inquadra il codice punti dello scontrino.',true);return;}
+    if(busy)return; busy=true;
+    try{
+      if(typeof gustoCustomer==='undefined'||!gustoCustomer||typeof gustoSupabase==='undefined'||!gustoSupabase){
+        try{localStorage.setItem('gusto_punti_scontrino_pending',code);}catch(e){}
+        msg('Accedi al tuo account Gusto: appena entri, carico i punti di questo scontrino.',true);
+        return;
+      }
+      msg('Carico i punti…');
+      var res=await gustoSupabase.rpc('gusto_carica_punti_qr_scontrino',{p_codice:code});
+      if(res.error)throw res.error;
+      var r=Array.isArray(res.data)?res.data[0]:res.data;
+      if(r&&r.ok){
+        try{localStorage.removeItem('gusto_punti_scontrino_pending');}catch(e){}
+        msg('Fatto! Hai caricato '+r.punti+(r.punti===1?' punto':' punti')+'. Ora hai '+r.saldo+' punti Fidelity.');
+        if(typeof loadFidelityBalance==='function')await loadFidelityBalance();
+      }else if(r&&r.motivo==='gia_usato'){
+        msg('Questo QR punti è già stato usato: vale una sola volta.',true);
+      }else if(r&&r.motivo==='scaduto'){
+        msg('Questo QR punti è scaduto.',true);
+      }else{
+        msg('Codice punti non valido. Controlla il QR CARICA PUNTI sullo scontrino.',true);
+      }
+    }catch(e){
+      console.error('QR punti scontrino:',e);
+      msg('Non riesco a caricare i punti ora. Controlla connessione e accesso, poi riprova. Se il problema resta, mostra lo scontrino al personale.',true);
+    }finally{busy=false;}
+  };
+  function stopCamera(){
+    if(raf)cancelAnimationFrame(raf);raf=null;
+    if(stream){stream.getTracks().forEach(function(tr){tr.stop();});stream=null;}
+    var v=$('fidelityScanVideo');if(v){v.pause();v.srcObject=null;v.style.display='none';}
+  }
+  window.gustoFidelityCloseScan=function(){stopCamera();var p=$('fidelityScanPanel');if(p)p.classList.add('hidden');};
+  window.gustoFidelityScanReceipt=async function(){
+    openFidelity();
+    var panel=$('fidelityScanPanel');if(panel){panel.classList.remove('hidden');panel.scrollIntoView({behavior:'smooth',block:'center'});}
+    stopCamera();
+    try{
+      if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!('BarcodeDetector' in window))throw new Error('scanner non supportato');
+      var detector=new BarcodeDetector({formats:['qr_code']});
+      stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+      var video=$('fidelityScanVideo');video.srcObject=stream;video.style.display='block';await video.play();
+      msg('Inquadra il QR CARICA PUNTI sullo scontrino.');
+      var scan=async function(){
+        if(!stream)return;
+        try{
+          if(video.readyState>=2){
+            var codes=await detector.detect(video);
+            if(codes&&codes.length&&codes[0].rawValue){var raw=codes[0].rawValue;stopCamera();await gustoFidelityRedeemReceiptCode(raw);return;}
+          }
+        }catch(e){}
+        raf=requestAnimationFrame(scan);
+      };
+      raf=requestAnimationFrame(scan);
+    }catch(e){
+      msg('Apro la fotocamera: fotografa il QR CARICA PUNTI. Se non si apre, scrivi il codice qui sotto.');
+      var input=$('fidelityScanPhoto');if(input)input.click();
+    }
+  };
+  window.gustoFidelityScanPhoto=async function(event){
+    var file=event&&event.target&&event.target.files&&event.target.files[0];if(!file)return;
+    try{
+      if(!('BarcodeDetector' in window))throw new Error('lettore non supportato');
+      var detector=new BarcodeDetector({formats:['qr_code']});
+      var bitmap=await createImageBitmap(file);
+      var codes=await detector.detect(bitmap);
+      if(codes&&codes.length&&codes[0].rawValue){await gustoFidelityRedeemReceiptCode(codes[0].rawValue);return;}
+      msg('QR non letto nella foto. Riprova più vicino o scrivi il codice.',true);
+    }catch(e){msg('Questo telefono non legge il QR dalla foto: scrivi il codice punti qui sotto.',true);}
+  };
+  function init(){
+    var panel=regolamentoPanel(); if(panel)panel.classList.add('hidden');
+    var params=new URLSearchParams(location.search);
+    var code=params.get('punti');
+    if(code){
+      try{localStorage.setItem('gusto_punti_scontrino_pending',extractCode(code));}catch(e){}
+      setTimeout(function(){gustoFidelityRedeemReceiptCode(code);},600);
+    }else{
+      var pending=null;try{pending=localStorage.getItem('gusto_punti_scontrino_pending');}catch(e){}
+      if(pending)setTimeout(function(){
+        if(typeof gustoCustomer!=='undefined'&&gustoCustomer)gustoFidelityRedeemReceiptCode(pending);
+      },1500);
+    }
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
 </script>
